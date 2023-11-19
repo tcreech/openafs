@@ -40,14 +40,29 @@ osi_lookupname(char *aname, enum uio_seg seg, int followlink,
 	flags |= FOLLOW;
     else
 	flags |= NOFOLLOW;
-    NDINIT(&n, LOOKUP, flags, seg, aname, curthread);
+#if __FreeBSD_version >= 1400043 /* Thread argument removed in 7e1d3eef. */
+    NDINIT(&n, LOOKUP, flags, seg, aname);
+#else
+    NDINIT(&n, LOOKUP, flags, seg, aname , curthread);
+#endif
     if ((error = namei(&n)) != 0) {
 	if (glocked)
 	    AFS_GLOCK();
 	return error;
     }
     *vpp = n.ni_vp;
+#if __FreeBSD_version >= 1400074 /* NDFREE retired in 269c564b */
+    /*
+     * NDFREE_PNBUF() is the replacement for NDFREE(&n, NDF_ONLY_PNBUF): it
+     * releases the pathname buffer and leaves the vnode reference alone.
+     * That reference belongs to our caller -- afs_syscall_pioctl() unlocks
+     * and AFS_RELE()s the vnode itself -- so releasing it here makes every
+     * pioctl drop a use count it never acquired.
+     */
+    NDFREE_PNBUF(&n);
+#else
     NDFREE(&n, NDF_ONLY_PNBUF);
+#endif
     if (glocked)
 	AFS_GLOCK();
     return 0;

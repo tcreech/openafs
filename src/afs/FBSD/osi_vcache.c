@@ -103,6 +103,26 @@ osi_AttachVnode(struct vcache *avc, int seq)
     if (!vp->v_mount) {
         vn_lock(vp, LK_EXCLUSIVE | LK_RETRY); /* !glocked */
         insmntque(vp, afs_globalVFS);
+#if __FreeBSD_version >= 1400000
+	/*
+	 * FreeBSD 14 and later split vnode allocation from vnode
+	 * construction: getnewvnode(9) leaves the vnode VSTATE_UNINITIALIZED
+	 * and it is up to the filesystem to complete the transition once the
+	 * vnode has been wired up - compare the vn_set_state(vp,
+	 * VSTATE_CONSTRUCTED) calls in vfs_allocate_syncvnode() and in the
+	 * UFS, msdosfs, tmpfs, ext2fs and nfsclient node allocation paths.
+	 * Without this every AFS vnode stays "uninitialized" as far as the
+	 * VFS layer is concerned, which trips the vnode state assertion in
+	 * the debug VOP wrappers on an INVARIANTS kernel:
+	 *
+	 *     VNASSERT(vn_get_state(vp) != VSTATE_UNINITIALIZED, vp)
+	 *     at sys/kern/vfs_subr.c:5952 (vop_unlock_debugpre)
+	 *     vfs_domount() <- kernel_mount() <- afs_cmount() <- sys_mount()
+	 *
+	 * FreeBSD 13 has no vnode states at all, so it needs nothing here.
+	 */
+	vn_set_state(vp, VSTATE_CONSTRUCTED);
+#endif
 	AFS_VOP_UNLOCK(vp);
     }
     AFS_GLOCK();

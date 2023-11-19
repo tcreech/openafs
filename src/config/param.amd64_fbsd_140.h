@@ -11,6 +11,9 @@
 #ifndef UKERNEL
 /* This section for kernel libafs compiles only */
 
+/* Request definitions of deprecated class A/B/C networks */
+#define IN_HISTORICAL_NETS
+
 #define AFS_FBSD101_ENV 1
 #define AFS_FBSD102_ENV 1
 #define AFS_FBSD103_ENV 1
@@ -23,6 +26,7 @@
 #define AFS_FBSD123_ENV 1
 #define AFS_FBSD130_ENV 1
 #define AFS_FBSD131_ENV 1
+#define AFS_FBSD132_ENV 1
 #define AFS_FBSD140_ENV 1
 
 #define AFS_X86_FBSD101_ENV 1
@@ -37,6 +41,7 @@
 #define AFS_X86_FBSD123_ENV 1
 #define AFS_X86_FBSD130_ENV 1
 #define AFS_X86_FBSD131_ENV 1
+#define AFS_X86_FBSD132_ENV 1
 #define AFS_X86_FBSD140_ENV 1
 
 #else /* !defined(UKERNEL) */
@@ -55,6 +60,7 @@
 #define AFS_USR_FBSD123_ENV 1
 #define AFS_USR_FBSD130_ENV 1
 #define AFS_USR_FBSD131_ENV 1
+#define AFS_USR_FBSD132_ENV 1
 #define AFS_USR_FBSD140_ENV 1
 
 #endif /* !defined(UKERNEL) */
