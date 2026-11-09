@@ -159,6 +159,23 @@ osi_vnhold(struct vcache *avc)
 {
     struct vnode *vp = AFSTOV(avc);
 
+    /*
+     * AFS keeps avc->v without owning a reference to it, so a vnode that is
+     * doomed here may already have been reclaimed - on FreeBSD 13 and later
+     * an idle AFS vnode sits at v_usecount == 0 and v_holdcnt == 0, which
+     * means the kernel owns the storage.  vref() would then update a vnode
+     * that has been recycled, before the check below ever gets to run.
+     *
+     * Look at VI_DOOMED under the interlock first, and keep the existing
+     * check to cover the window between the two.
+     */
+    VI_LOCK(vp);
+    if (VN_IS_DOOMED(vp)) {
+	VI_UNLOCK(vp);
+	return ENOENT;
+    }
+    VI_UNLOCK(vp);
+
     vref(vp);
     VI_LOCK(vp);
     if (VN_IS_DOOMED(vp)) {
