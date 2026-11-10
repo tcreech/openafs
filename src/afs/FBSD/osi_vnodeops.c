@@ -737,6 +737,8 @@ afs_vop_putpages(struct vop_putpages_args *ap)
 {
     int code;
     int i, size, npages, sync;
+    off_t filesize;
+    size_t onfile;
     struct uio uio;
     struct iovec iov;
     struct buf *bp;
@@ -789,6 +791,26 @@ afs_vop_putpages(struct vop_putpages_args *ap)
      * sync |= IO_INVAL; */
 
     AFS_GLOCK();
+
+    /*
+     * The buffer cache hands us whole pages, but the last page of a file is
+     * usually only partly valid.  Storing all of it would extend the file to
+     * the page boundary, since afs_write() treats a write which ends past the
+     * current length as an extension.  Trim the request to the number of bytes
+     * which are actually inside the file, the way ffs_putpages() does.
+     */
+    filesize = (off_t)avc->f.m.Length;
+    if (uio.uio_offset < filesize) {
+	onfile = (size_t)(filesize - uio.uio_offset);
+	if (onfile < (size_t)uio.uio_resid) {
+	    uio.uio_resid = onfile;
+	    iov.iov_len = onfile;
+	}
+    } else {
+	/* Nothing left to store, but these pages need not come back. */
+	uio.uio_resid = 0;
+	iov.iov_len = 0;
+    }
 
     ObtainReadLock(&avc->lock);
     if (avc->cred != NULL) {
